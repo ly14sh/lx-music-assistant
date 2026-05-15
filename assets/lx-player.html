@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>LX Music Player</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg1:#0f0c29;--bg2:#302b63;--bg3:#24243e;
+  --accent:#667eea;--accent2:#a855f7;--accent3:#764ba2;
+  --glass:rgba(255,255,255,0.08);--glass-border:rgba(255,255,255,0.1);
+  --text:#fff;--text-dim:rgba(255,255,255,0.6);--text-muted:rgba(255,255,255,0.35);
+}
+html,body{height:100%}
+body{background:linear-gradient(135deg,var(--bg1),var(--bg2),var(--bg3));min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:'Inter','Microsoft YaHei',system-ui,sans-serif;color:var(--text);overflow:hidden}
+#app{width:100%;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+
+.player{display:flex;flex-direction:row;gap:32px;align-items:center;max-width:780px;width:100%}
+
+.card{background:var(--glass);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-radius:24px;padding:32px;flex:1;min-width:0;box-shadow:0 24px 80px rgba(0,0,0,0.5);border:1px solid var(--glass-border);position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle at 30% 20%,rgba(102,126,234,0.08) 0%,transparent 50%);pointer-events:none}
+
+.album-panel{flex-shrink:0}
+.album-wrap{position:relative;width:320px;height:320px}
+.album-art{width:100%;height:100%;border-radius:20px;overflow:hidden;position:relative;box-shadow:0 16px 48px rgba(102,126,234,0.25),0 4px 16px rgba(0,0,0,0.3);transition:transform 0.4s cubic-bezier(.4,0,.2,1)}
+.album-art:hover{transform:scale(1.02)}
+.album-art img{width:100%;height:100%;object-fit:cover;display:block}
+.album-art .placeholder{width:100%;height:100%;background:linear-gradient(135deg,var(--accent),var(--accent3));display:flex;align-items:center;justify-content:center;font-size:100px;filter:drop-shadow(0 8px 24px rgba(0,0,0,0.3))}
+.album-art .vinyl-overlay{position:absolute;inset:0;background:radial-gradient(circle,transparent 30%,rgba(0,0,0,0.1) 100%);pointer-events:none}
+.playing-badge{position:absolute;bottom:12px;right:12px;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);border-radius:20px;padding:6px 14px;display:flex;align-items:center;gap:8px;font-size:11px;font-weight:600;letter-spacing:1.5px;color:var(--accent);border:1px solid rgba(102,126,234,0.3)}
+.pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.8)}}
+
+.song-info{margin-bottom:20px}
+.song-title{font-size:22px;font-weight:700;margin-bottom:4px;line-height:1.3;letter-spacing:-0.3px}
+.song-artist{font-size:15px;color:var(--text-dim);margin-bottom:2px}
+.song-album{font-size:12px;color:var(--text-muted)}
+
+.progress-section{margin-bottom:20px;position:relative}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,0.12);border-radius:3px;cursor:pointer;position:relative;overflow:visible}
+.progress-bar:hover .progress-fill{height:8px;margin-top:-1px}
+.progress-bar:hover .progress-thumb{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:3px;transition:height 0.15s,margin-top 0.15s;position:relative}
+.progress-thumb{position:absolute;top:50%;right:-7px;width:14px;height:14px;border-radius:50%;background:#fff;transform:translate(-50%,-50%) scale(0);opacity:0;transition:opacity 0.15s,transform 0.15s;box-shadow:0 0 12px rgba(102,126,234,0.6);z-index:2}
+.time-row{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-top:8px;font-variant-numeric:tabular-nums}
+
+.controls{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:16px}
+.ctrl-btn{background:none;border:none;color:rgba(255,255,255,0.65);cursor:pointer;transition:all 0.2s;padding:8px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.ctrl-btn:hover{color:#fff;background:rgba(255,255,255,0.08);transform:scale(1.1)}
+.ctrl-btn:active{transform:scale(0.95)}
+.ctrl-btn svg{width:20px;height:20px;fill:currentColor}
+.play-btn{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent3));border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 28px rgba(102,126,234,0.4);transition:all 0.25s}
+.play-btn:hover{transform:scale(1.08);box-shadow:0 12px 36px rgba(102,126,234,0.55)}
+.play-btn:active{transform:scale(0.95)}
+.play-btn svg{width:24px;height:24px;fill:currentColor;margin-left:2px}
+
+.volume-row{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:16px}
+.vol-icon{color:var(--text-dim);cursor:pointer;display:flex;align-items:center}
+.vol-icon:hover{color:#fff}
+.vol-icon svg{width:16px;height:16px;fill:currentColor}
+.vol-slider{-webkit-appearance:none;appearance:none;width:100px;height:4px;background:rgba(255,255,255,0.15);border-radius:2px;outline:none;cursor:pointer}
+.vol-slider::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#fff;cursor:pointer;box-shadow:0 0 8px rgba(102,126,234,0.5)}
+.vol-slider::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#fff;cursor:pointer;border:none;box-shadow:0 0 8px rgba(102,126,234,0.5)}
+.vol-val{font-size:12px;color:var(--text-muted);min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
+
+.lyrics-box{background:rgba(255,255,255,0.04);border-radius:14px;padding:14px 16px;margin-bottom:16px;max-height:280px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.15) transparent}
+.lyrics-box::-webkit-scrollbar{width:4px}
+.lyrics-box::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.15);border-radius:2px}
+.lyric-line{font-size:13px;line-height:1.9;color:var(--text-muted);text-align:center;transition:all 0.3s;padding:0 8px}
+.lyric-line.active{color:var(--text);font-weight:600;font-size:15px;text-shadow:0 0 20px rgba(102,126,234,0.5)}
+.lyric-line.past{color:var(--text-muted);opacity:0.5}
+
+.meta-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:12px;color:var(--text-muted)}
+.meta-item{display:flex;align-items:center;gap:5px}
+.meta-item svg{width:13px;height:13px;fill:currentColor;opacity:0.6}
+
+.status-badge{display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(102,126,234,0.15);border:1px solid rgba(102,126,234,0.2);border-radius:20px;padding:7px 18px;font-size:11px;font-weight:600;letter-spacing:1.5px;color:var(--accent)}
+.status-badge.disconnected{background:rgba(239,68,68,0.15);border-color:rgba(239,68,68,0.2);color:#ef4444}
+
+.mobile-flip{display:none}
+.flip-dots{display:none}
+
+@media(max-width:700px){
+  .player{flex-direction:column;gap:0;background:var(--glass);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-radius:18px;padding:20px 16px;box-shadow:0 24px 80px rgba(0,0,0,0.5);border:1px solid var(--glass-border);position:relative;overflow:hidden}
+  .player::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle at 30% 20%,rgba(102,126,234,0.08) 0%,transparent 50%);pointer-events:none}
+  .card{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0;padding:0;box-shadow:none;border:none;overflow:visible}
+  .card::before{display:none}
+  .song-title{font-size:18px}
+  .play-btn{width:50px;height:50px}
+
+  .mobile-flip{display:block;position:relative;width:100%;overflow:hidden;touch-action:pan-y}
+  .flip-track{display:flex;transition:transform 0.35s cubic-bezier(.4,0,.2,1);width:200%}
+  .flip-page{width:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  .flip-page.album-page{padding:10px 0}
+  .flip-page.lyrics-page{padding:0}
+  .flip-page .album-wrap{width:240px;height:240px;margin:0 auto}
+  .flip-page .album-art .placeholder{font-size:70px}
+  .flip-page .lyrics-box{max-height:320px;width:100%;margin:0}
+  .flip-dots{display:flex;justify-content:center;gap:8px;padding:10px 0 2px}
+  .flip-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.25);transition:all 0.3s}
+  .flip-dot.active{background:var(--accent);width:20px;border-radius:4px}
+
+  /* 桌面端的 album-panel 和 lyrics-box 在手机端隐藏 */
+  .album-panel{display:none}
+  .card > .lyrics-box{display:none}
+}
+
+
+@media(min-width:701px)and(max-width:1000px){
+  .album-wrap{width:260px;height:260px}
+}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.card,.album-panel{animation:fadeIn 0.5s ease}
+::-webkit-scrollbar{width:0;height:0}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="player">
+    <!-- 手机端翻页 -->
+    <div class="mobile-flip" @touchstart="flipStart" @touchmove="flipMove" @touchend="flipEnd" ref="flipArea">
+      <div class="flip-track" :style="flipTrackStyle">
+        <div class="flip-page album-page">
+          <div class="album-wrap">
+            <div class="album-art">
+              <img v-if="coverUrl" :src="coverUrl" @error="coverUrl=''" alt="">
+              <div v-else class="placeholder">🎵</div>
+              <div class="vinyl-overlay"></div>
+            </div>
+            <div v-if="state.status==='playing'" class="playing-badge">
+              <span class="pulse-dot"></span>PLAYING
+            </div>
+          </div>
+        </div>
+        <div class="flip-page lyrics-page">
+          <div class="lyrics-box" ref="mobileLyricsBox">
+            <div v-if="lyrics.length===0" class="lyric-line">🎵 暂无歌词</div>
+            <div v-for="(l,idx) in lyrics" :key="idx"
+                 :class="['lyric-line',{active:idx===currentLyricIndex,past:idx<currentLyricIndex}]"
+                 :ref="function(el){if(idx===currentLyricIndex)activeMobileLyricEl=el}">
+              {{ l.text }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="flip-dots">
+      <span :class="['flip-dot',{active:flipPage===0}]" @click="flipTo(0)"></span>
+      <span :class="['flip-dot',{active:flipPage===1}]" @click="flipTo(1)"></span>
+    </div>
+
+    <div class="album-panel">
+      <div class="album-wrap">
+        <div class="album-art">
+          <img v-if="coverUrl" :src="coverUrl" @error="coverUrl=''" alt="">
+          <div v-else class="placeholder">🎵</div>
+          <div class="vinyl-overlay"></div>
+        </div>
+        <div v-if="state.status==='playing'" class="playing-badge">
+          <span class="pulse-dot"></span>PLAYING
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="song-info">
+        <div class="song-title">{{ state.name || '未知曲目' }}</div>
+        <div class="song-artist">{{ state.singer || '未知艺术家' }}</div>
+        <div class="song-album" v-if="state.albumName">专辑：{{ state.albumName }}</div>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-bar" @mousedown="startDrag" @touchstart.prevent="startDrag" ref="progressBar">
+          <div class="progress-fill" :style="{width: displayPercent + '%'}">
+            <div class="progress-thumb"></div>
+          </div>
+        </div>
+        <div class="time-row">
+          <span>{{ formatTime(state.progress || 0) }}</span>
+          <span>{{ formatTime(state.duration || 0) }}</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="ctrl-btn" @click="prev" title="上一首">
+          <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button class="ctrl-btn" @click="seekBack" title="-10s">
+          <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+        </button>
+        <button class="play-btn" @click="togglePlay">
+          <svg v-if="state.status==='playing'" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          <svg v-else viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button class="ctrl-btn" @click="seekForward" title="+10s">
+          <svg viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6h2c0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8z"/></svg>
+        </button>
+        <button class="ctrl-btn" @click="next" title="下一首">
+          <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+      </div>
+
+      <div class="volume-row">
+        <span class="vol-icon" @click="toggleMute">
+          <svg v-if="state.mute||state.volume===0" viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+          <svg v-else-if="state.volume<50" viewBox="0 0 24 24"><path d="M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z"/></svg>
+          <svg v-else viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+        </span>
+        <input type="range" class="vol-slider" min="0" max="100" :value="state.mute?0:state.volume" @input="setVolume">
+        <span class="vol-val">{{ state.mute ? '0' : state.volume }}%</span>
+      </div>
+
+      <div class="lyrics-box" ref="lyricsBox">
+        <div v-if="lyrics.length===0" class="lyric-line">🎵 暂无歌词</div>
+        <div v-for="(l,idx) in lyrics" :key="idx"
+             :class="['lyric-line',{active:idx===currentLyricIndex,past:idx<currentLyricIndex}]"
+             :ref="function(el){if(idx===currentLyricIndex)activeLyricEl=el}">
+          {{ l.text }}
+        </div>
+      </div>
+
+      <div class="meta-row">
+        <div class="meta-item">
+          <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/></svg>
+          {{ state.mute ? '静音' : state.volume + '%' }}
+        </div>
+        <div class="meta-item">
+          <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm-.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>
+          {{ formatTime(state.duration||0) }}
+        </div>
+        <div class="meta-item">
+          <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+          {{ state.playbackRate||1 }}x
+        </div>
+      </div>
+
+      <div :class="['status-badge',{disconnected:!connected}]">
+        <span class="pulse-dot" :style="connected?'':'background:#ef4444'"></span>
+        {{ connected ? (state.status==='playing'?'PLAYING':state.status==='paused'?'PAUSED':'STOPPED') : 'DISCONNECTED' }}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+function _parseApi(){
+  // Priority 1: config.js (generated by server from cli/config.json)
+  if(window._API_URL) return window._API_URL
+  // Priority 2: URL query params (for direct file:// open with ?ip_port)
+  var s = location.search.substring(1)
+  if(!s) return 'http://127.0.0.1:23330'
+  var p = s.split('_')
+  if(p.length < 2) return 'http://127.0.0.1:23330'
+  var raw = p[0], port = p[1]
+  if(raw.length !== 12) return 'http://127.0.0.1:23330'
+  var ip = raw.substring(0,3)+'.'+raw.substring(3,6)+'.'+raw.substring(6,9)+'.'+raw.substring(9,12)
+  return 'http://'+ip+':'+port
+}
+var _API = _parseApi()
+var _app = Vue.createApp({
+  data: function(){
+    return {
+      API: _API,
+      state: {status:'stopped',name:'',singer:'',albumName:'',duration:0,progress:0,volume:50,mute:false,playbackRate:1},
+      coverUrl: '',
+      connected: false,
+      lyrics: [],
+      currentLyricIndex: -1,
+      activeLyricEl: null,
+      prevSongKey: '',
+      sse: null,
+      progressTimer: null,
+      pollTimer: null,
+      lastProgressTime: 0,
+      prevName: '',
+      dragging: false,
+      dragPercent: 0,
+      flipPage: 0,
+      flipStartX: 0,
+      flipDeltaX: 0,
+      flipAreaWidth: 0,
+      activeMobileLyricEl: null,
+      _lyricTimer: null
+    }
+  },
+  computed: {
+    progressPercent: function(){
+      if(!this.state.duration) return 0
+      return Math.min(100, (this.state.progress / this.state.duration) * 100)
+    },
+    displayPercent: function(){
+      if(this.dragging) return this.dragPercent
+      return this.progressPercent
+    },
+    flipTrackStyle: function(){
+      var offset = -this.flipPage * 50
+      if(this.flipDeltaX !== 0){
+        offset += (this.flipDeltaX / (this.flipAreaWidth || 1)) * 50
+      }
+      return {transform: 'translateX(' + offset + '%)'}
+    }
+  },
+  methods: {
+    parseLRC: function(text){
+      var clean = text.replace(/^\uFEFF/, '')
+      var lines = clean.split('\n')
+      var result = []
+      for(var i = 0; i < lines.length; i++){
+        var m = lines[i].match(/\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)/)
+        if(m){
+          var time = parseInt(m[1])*60 + parseInt(m[2]) + parseInt(m[3])/1000
+          var txt = m[4].trim()
+          if(txt) result.push({time: time, text: txt})
+        }
+      }
+      return result.sort(function(a,b){ return a.time - b.time })
+    },
+    checkSongChange: function(){
+      var key = (this.state.name + '|' + this.state.singer)
+      if(key !== this.prevSongKey && key !== '|'){
+        this.prevSongKey = key
+        this.coverUrl = ''
+        this.lyrics = []
+        this.currentLyricIndex = -1
+        var self = this
+        // 延迟获取，等 LX Music 加载完新歌词
+        clearTimeout(this._lyricTimer)
+        this._lyricTimer = setTimeout(function(){
+          self.fetchLyrics()
+          self.fetchCoverAndStatus()
+        }, 300)
+      }
+    },
+    fetchLyrics: function(){
+      var self = this
+      fetch(this.API + '/lyric')
+        .then(function(r){ return r.text() })
+        .then(function(t){
+          var parsed = self.parseLRC(t)
+          if(parsed.length > 0){
+            self.lyrics = parsed
+          } else {
+            // 歌词可能还没加载完，1秒后重试
+            setTimeout(function(){
+              fetch(self.API + '/lyric')
+                .then(function(r){ return r.text() })
+                .then(function(t2){ self.lyrics = self.parseLRC(t2) })
+                .catch(function(){})
+            }, 1000)
+          }
+        })
+        .catch(function(e){ console.warn('lyric fetch failed', e) })
+    },
+    fetchCoverAndStatus: function(){
+      var self = this
+      fetch(this.API + '/status?filter=picUrl,volume,mute')
+        .then(function(r){ return r.json() })
+        .then(function(d){
+          if(d.picUrl) self.coverUrl = d.picUrl
+          if(typeof d.volume === 'number') self.state.volume = d.volume
+          if(typeof d.mute === 'boolean') self.state.mute = d.mute
+        })
+        .catch(function(){})
+    },
+    updateLyric: function(){
+      var p = this.state.progress
+      var idx = -1
+      for(var i = 0; i < this.lyrics.length; i++){
+        if(this.lyrics[i].time <= p) idx = i
+        else break
+      }
+      if(idx !== this.currentLyricIndex){
+        this.currentLyricIndex = idx
+        var self = this
+        this.$nextTick(function(){
+          var pairs = [
+            {box: self.$refs.lyricsBox, el: self.activeLyricEl},
+            {box: self.$refs.mobileLyricsBox, el: self.activeMobileLyricEl}
+          ]
+          for(var bi = 0; bi < pairs.length; bi++){
+            var box = pairs[bi].box
+            var el = pairs[bi].el
+            if(box && el){
+            var boxRect = box.getBoundingClientRect()
+            var elRect = el.getBoundingClientRect()
+            var offset = elRect.top - boxRect.top - boxRect.height / 2 + elRect.height / 2
+            box.scrollBy({top: offset, behavior: 'smooth'})
+          }
+          } // end for
+        })
+      }
+    },
+    formatTime: function(s){
+      if(!s || isNaN(s)) return '0:00'
+      var m = Math.floor(s / 60)
+      var sec = Math.floor(s % 60)
+      return m + ':' + (sec < 10 ? '0' : '') + sec
+    },
+    connectSSE: function(){
+      var self = this
+      if(this.sse) this.sse.close()
+      this.sse = new EventSource(this.API + '/subscribe-player-status')
+      this.sse.onopen = function(){ self.connected = true }
+      this.sse.onerror = function(){ self.connected = false; setTimeout(function(){ self.connectSSE() }, 3000) }
+      this.sse.addEventListener('status', function(e){ self.state.status = e.data.replace(/"/g, '') })
+      this.sse.addEventListener('name', function(e){
+        self.state.name = e.data.replace(/"/g, '')
+        self.checkSongChange()
+      })
+      this.sse.addEventListener('singer', function(e){
+        self.state.singer = e.data.replace(/"/g, '')
+        self.checkSongChange()
+      })
+      this.sse.addEventListener('albumName', function(e){ self.state.albumName = e.data.replace(/"/g, '') })
+      this.sse.addEventListener('duration', function(e){ self.state.duration = parseFloat(e.data) || 0 })
+      this.sse.addEventListener('progress', function(e){
+        if(!self.dragging){
+          self.state.progress = parseFloat(e.data) || 0
+          self.lastProgressTime = Date.now()
+        }
+        self.updateLyric()
+      })
+      this.sse.addEventListener('playbackRate', function(e){ self.state.playbackRate = parseFloat(e.data) || 1 })
+    },
+    startTimers: function(){
+      var self = this
+      this.progressTimer = setInterval(function(){
+        if(self.state.status === 'playing' && self.state.playbackRate > 0){
+          var elapsed = (Date.now() - self.lastProgressTime) / 1000
+          if(elapsed > 0.5){
+            self.state.progress = Math.min(self.state.duration, self.state.progress + 0.25 * self.state.playbackRate)
+            self.updateLyric()
+          }
+        }
+      }, 250)
+      this.pollTimer = setInterval(function(){
+        self.fetchCoverAndStatus()
+      }, 5000)
+    },
+    togglePlay: function(){
+      var ep = this.state.status === 'playing' ? 'pause' : 'play'
+      fetch(this.API + '/' + ep).catch(function(){})
+    },
+    prev: function(){ fetch(this.API + '/skip-prev').catch(function(){}) },
+    next: function(){ fetch(this.API + '/skip-next').catch(function(){}) },
+    seekBack: function(){
+      var t = Math.max(0, Math.round(this.state.progress - 10))
+      this.state.progress = t
+      fetch(this.API + '/seek?offset=' + t).catch(function(){})
+    },
+    seekForward: function(){
+      var t = Math.min(this.state.duration || 0, Math.round(this.state.progress + 10))
+      this.state.progress = t
+      fetch(this.API + '/seek?offset=' + t).catch(function(){})
+    },
+    startDrag: function(e){
+      var self = this
+      this.dragging = true
+      this.updateDragPosition(e)
+      var onMove = function(ev){ ev.preventDefault(); self.updateDragPosition(ev) }
+      var onEnd = function(){
+        self.dragging = false
+        document.removeEventListener('mousemove', onMove)
+        document.removeEventListener('mouseup', onEnd)
+        document.removeEventListener('touchmove', onMove)
+        document.removeEventListener('touchend', onEnd)
+        self.commitSeek()
+      }
+      document.addEventListener('mousemove', onMove)
+      document.addEventListener('mouseup', onEnd)
+      document.addEventListener('touchmove', onMove, {passive:false})
+      document.addEventListener('touchend', onEnd)
+    },
+    updateDragPosition: function(e){
+      var bar = this.$refs.progressBar
+      if(!bar) return
+      var clientX = e.touches ? e.touches[0].clientX : e.clientX
+      var rect = bar.getBoundingClientRect()
+      this.dragPercent = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100))
+    },
+    commitSeek: function(){
+      if(!this.state.duration) return
+      var target = Math.round((this.dragPercent / 100) * this.state.duration)
+      this.state.progress = target
+      fetch(this.API + '/seek?offset=' + target).catch(function(){})
+    },
+    setVolume: function(e){
+      var v = parseInt(e.target.value)
+      this.state.volume = v
+      fetch(this.API + '/volume?volume=' + v).catch(function(){})
+    },
+    toggleMute: function(){
+      var next = this.state.mute ? 'false' : 'true'
+      fetch(this.API + '/mute?mute=' + next).catch(function(){})
+      this.state.mute = !this.state.mute
+    },
+    flipTo: function(page){
+      this.flipPage = page
+      this.flipDeltaX = 0
+    },
+    flipStart: function(e){
+      this.flipStartX = e.touches[0].clientX
+      this.flipDeltaX = 0
+      this.flipAreaWidth = this.$refs.flipArea ? this.$refs.flipArea.offsetWidth : 300
+    },
+    flipMove: function(e){
+      this.flipDeltaX = e.touches[0].clientX - this.flipStartX
+    },
+    flipEnd: function(){
+      var threshold = this.flipAreaWidth * 0.2
+      if(this.flipDeltaX < -threshold && this.flipPage < 1){
+        this.flipPage = 1
+      } else if(this.flipDeltaX > threshold && this.flipPage > 0){
+        this.flipPage = 0
+      }
+      this.flipDeltaX = 0
+    }
+  },
+  mounted: function(){
+    this.connectSSE()
+    this.startTimers()
+    this.fetchLyrics()
+    this.fetchCoverAndStatus()
+  },
+  unmounted: function(){
+    if(this.sse) this.sse.close()
+    if(this.progressTimer) clearInterval(this.progressTimer)
+    if(this.pollTimer) clearInterval(this.pollTimer)
+  }
+})
+_app.mount('#app')
+</script>
+</body>
+</html>
